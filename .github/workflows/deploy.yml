@@ -1,0 +1,46 @@
+name: CI & Deploy to VPS
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate Docker & Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose syntax
+        run: |
+          cp .env.example .env
+          docker compose config -q
+
+      - name: Build application Docker image
+        run: docker build -t app-ci-test ./app
+
+      - name: Check shell scripts syntax
+        run: |
+          for f in scripts/*.sh; do
+            bash -n "$f"
+          done
+
+  deploy:
+    name: Deploy to Production VPS
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            cd ${{ secrets.VPS_APP_DIR }}
+            bash scripts/deploy.sh

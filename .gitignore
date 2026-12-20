@@ -1,0 +1,6 @@
+.env
+backups/*.sql.gz
+__pycache__/
+*.pyc
+.DS_Store
+nginx/conf.d/app.conf
